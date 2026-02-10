@@ -1,0 +1,136 @@
+'use client';
+
+import { useState } from 'react';
+
+export default function StockAssistant() {
+  const [input, setInput] = useState('');
+  const [response, setResponse] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState<{role: string, content: string}[]>([]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+    
+    setLoading(true);
+    const userMessage = input;
+    setInput('');
+    
+    setHistory(prev => [...prev, { role: 'user', content: userMessage }]);
+    
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: userMessage }),
+      });
+      
+      const data = await res.json();
+      
+      let botResponse = '';
+      if (data.response) {
+        botResponse = data.response;
+      } else if (data.content) {
+        botResponse = typeof data.content === 'string' 
+          ? data.content 
+          : JSON.stringify(data.content, null, 2);
+      } else {
+        botResponse = JSON.stringify(data, null, 2);
+      }
+      
+      setResponse(botResponse);
+      setHistory(prev => [...prev, { role: 'assistant', content: botResponse }]);
+      
+    } catch (error) {
+      const errorMsg = '请求失败，请检查网络连接';
+      setResponse(errorMsg);
+      setHistory(prev => [...prev, { role: 'assistant', content: errorMsg }]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const clearHistory = () => {
+    setHistory([]);
+    setResponse('');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-3xl font-bold text-center mb-2 text-blue-600">
+          智能股票分析助手
+        </h1>
+        <p className="text-center text-gray-600 mb-8">
+          基于扣子 Coze 平台 | 实时股票数据分析
+        </p>
+
+        <div className="bg-white rounded-lg shadow-md p-4 mb-4 h-96 overflow-y-auto space-y-4">
+          {history.length === 0 ? (
+            <div className="text-center text-gray-400 mt-20">
+              请输入股票代码或问题开始对话...
+            </div>
+          ) : (
+            history.map((msg, idx) => (
+              <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-3/4 p-3 rounded-lg ${
+                  msg.role === 'user' 
+                    ? 'bg-blue-600 text-white' 
+                    : 'bg-gray-100 text-gray-800'
+                }`}>
+                  <div className="text-xs opacity-70 mb-1">
+                    {msg.role === 'user' ? '你' : 'AI 助手'}
+                  </div>
+                  <div className="whitespace-pre-wrap">{msg.content}</div>
+                </div>
+              </div>
+            ))
+          )}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="bg-gray-100 p-3 rounded-lg">
+                <div className="flex space-x-2">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-md p-4">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="例如：分析一下贵州茅台的后市走势，或输入股票代码 600519"
+              className="flex-1 p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={loading}
+            />
+            <button 
+              type="submit" 
+              disabled={loading}
+              className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-medium"
+            >
+              {loading ? '分析中...' : '发送'}
+            </button>
+          </div>
+          <div className="flex justify-between mt-2">
+            <button 
+              type="button"
+              onClick={clearHistory}
+              className="text-sm text-gray-500 hover:text-gray-700"
+            >
+              清空对话
+            </button>
+            <span className="text-xs text-gray-400">
+              Powered by Coze & Vercel
+            </span>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
